@@ -126,7 +126,7 @@ Bunnylol uses different config file locations depending on how it's run:
 - **Windows**: `%APPDATA%\bunnylol\config.toml`
 
 **For system service (`sudo bunnylol service install`):**
-- **Linux**: `/etc/bunnylol/config.toml`
+- **Linux/macOS**: `/etc/bunnylol/config.toml`
 
 The config file is automatically created with sensible defaults when you first run bunnylol.
 
@@ -250,7 +250,7 @@ The CLI uses platform-appropriate directories for configuration and data:
 | Platform | Type | Path |
 |----------|------|------|
 | **Linux/macOS** | User Config | `~/.config/bunnylol/config.toml`<br>(or `$XDG_CONFIG_HOME/bunnylol/config.toml`) |
-| **Linux** | System Config | `/etc/bunnylol/config.toml`<br>(when running as system service) |
+| **Linux/macOS** | System Config | `/etc/bunnylol/config.toml`<br>(when running as system service) |
 | **Linux/macOS** | Data | `~/.local/share/bunnylol/`<br>(or `$XDG_DATA_HOME/bunnylol/`) |
 | **Windows** | Config | `%APPDATA%\bunnylol\config.toml` |
 | **Windows** | Data | `%APPDATA%\bunnylol\` |
@@ -281,13 +281,13 @@ $ cargo run -- serve
 
 ### Installing as a System Service
 
-For production use on **Linux**, install bunnylol as a `systemd` service that starts automatically on boot:
+For production use on **Linux** or **macOS**, install bunnylol as a system service (`systemd` or `launchd`) that starts automatically on boot:
 
 ```sh
 # Install bunnylol first
 $ cargo install bunnylol
 
-# Install as system service (requires sudo, Linux only)
+# Install as system service (requires sudo, Linux and macOS only)
 # Default: localhost only (127.0.0.1)
 $ sudo bunnylol service install
 
@@ -295,7 +295,8 @@ $ sudo bunnylol service install
 $ sudo bunnylol service install --network
 
 # The installer will:
-# - Create /etc/systemd/system/bunnylol.service
+# - Create /etc/systemd/system/bunnylol.service (Linux)
+#   or /Library/LaunchDaemons/bunnylol.plist (macOS)
 # - Create /etc/bunnylol/config.toml with server settings
 # - Enable autostart on boot
 # - Start the service immediately
@@ -315,8 +316,9 @@ $ sudo bunnylol service uninstall
 
 The service installer works on:
 - **Linux**: `systemd` (Ubuntu 16.04+, Debian 8+, CentOS 7+, etc.)
+- **macOS**: `launchd` (system daemon; logs at `/var/log/bunnylol.log`, rotated via `newsyslog`)
 
-**macOS and Windows:** Use Docker instead (see above) or run `bunnylol serve` directly.
+**Windows:** Use Docker instead (see above) or run `bunnylol serve` directly.
 
 For more details, see the [Deployment Guide](deploy/DEPLOYMENT.md).
 

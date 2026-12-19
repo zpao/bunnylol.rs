@@ -53,6 +53,10 @@ enum Commands {
         /// Address to bind to (overrides config file)
         #[arg(short, long)]
         address: Option<String>,
+
+        /// Write the server's process ID to this file (used by service log rotation)
+        #[arg(long, value_name = "PATH")]
+        pid_file: Option<std::path::PathBuf>,
     },
 
     /// List all available command bindings
@@ -132,7 +136,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         #[cfg(feature = "server")]
-        Some(Commands::Serve { port, address }) => {
+        Some(Commands::Serve {
+            port,
+            address,
+            pid_file,
+        }) => {
             // Override config with command-line arguments if provided
             let mut server_config = config.clone();
             if let Some(p) = port {
@@ -142,8 +150,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 server_config.server.address = a;
             }
 
+            if let Some(path) = &pid_file {
+                std::fs::write(path, format!("{}\n", std::process::id()))
+                    .map_err(|e| format!("Failed to write pid file {}: {}", path.display(), e))?;
+            }
+
             // Launch the server
-            bunnylol::server::launch(server_config).await?;
+            let result = bunnylol::server::launch(server_config).await;
+
+            if let Some(path) = &pid_file {
+                let _ = std::fs::remove_file(path);
+            }
+
+            result?;
             Ok(())
         }
 
@@ -176,7 +195,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         ..Default::default()
                     };
 
-                    install_systemd_service(service_config)
+                    install_service(service_config)
                 }
                 ServiceAction::Uninstall => uninstall_service(),
                 ServiceAction::Start => start_service(),

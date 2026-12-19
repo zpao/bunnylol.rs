@@ -70,14 +70,14 @@ After completion, bunnylol will be running on port 8000 as a `systemd` service. 
 
 ## Native Service Installation
 
-The recommended deployment method for **Linux** is to install bunnylol as a native `systemd` service. This provides better integration with your OS and doesn't require Docker.
+The recommended deployment method for **Linux** and **macOS** is to install bunnylol as a native service (`systemd` on Linux, `launchd` on macOS). This provides better integration with your OS and doesn't require Docker.
 
-**Note:** Native service installation is only supported on Linux (`systemd`). For macOS and Windows, please use [Docker Deployment](#docker-deployment) instead.
+**Note:** Native service installation is supported on Linux (`systemd`) and macOS (`launchd`). For Windows, please use [Docker Deployment](#docker-deployment) instead.
 
 ### Prerequisites
 
 - Rust (only needed if binary not in PATH)
-- **Linux with `systemd`** (Ubuntu 16.04+, Debian 8+, CentOS 7+, etc.)
+- **Linux with `systemd`** (Ubuntu 16.04+, Debian 8+, CentOS 7+, etc.) or **macOS** (`launchd`)
 - sudo/root access
 
 ### Installation
@@ -86,7 +86,7 @@ The recommended deployment method for **Linux** is to install bunnylol as a nati
 # Install bunnylol first
 $ cargo install bunnylol
 
-# Install as system service (requires sudo, Linux only)
+# Install as system service (requires sudo, Linux and macOS only)
 # Default: localhost only (127.0.0.1)
 $ sudo bunnylol service install
 
@@ -95,7 +95,8 @@ $ sudo bunnylol service install --network
 
 # The installer will:
 # - Find the bunnylol binary in PATH
-# - Create systemd service file at /etc/systemd/system/bunnylol.service
+# - Create the service file (/etc/systemd/system/bunnylol.service on Linux,
+#   /Library/LaunchDaemons/bunnylol.plist on macOS)
 # - Create config file at /etc/bunnylol/config.toml (if not exists)
 # - Configure autostart on boot (always enabled)
 # - Start the service immediately
@@ -165,7 +166,7 @@ $ sudo bunnylol service restart
 ### Uninstalling
 
 ```bash
-# Uninstall system service (stops service and removes systemd files)
+# Uninstall system service (stops service and removes the systemd/launchd service file)
 $ sudo bunnylol service uninstall
 ```
 
@@ -179,9 +180,20 @@ $ sudo bunnylol service uninstall
 - Service runs as: root
 - Restart policy: On failure with 5 second delay
 
-#### macOS / Windows
+#### macOS (`launchd`)
 
-Native service installation is **not supported** on macOS or Windows.
+- Service file: `/Library/LaunchDaemons/bunnylol.plist` (system daemon, starts at boot)
+- Logs: `/var/log/bunnylol.log`, owner-only (`0600`) because it contains search queries (`sudo bunnylol service logs -f`). It's kept after uninstall.
+- Log rotation: `/etc/newsyslog.d/bunnylol.conf` rotates the log at 1 MB and keeps 5 gzipped copies. macOS's log rotator (`newsyslog`) can only rename the file, so after rotating it sends the daemon `SIGHUP` using `/var/run/bunnylol.pid`. The daemon exits and launchd restarts it on the new file, causing a brief (~1s) outage.
+- Status: `sudo launchctl print system/bunnylol` or `sudo bunnylol service status`
+- Binary location: Detected automatically from PATH (typically `/usr/local/bin/bunnylol`)
+- Service runs as: root
+- Restart policy: On failure (`KeepAlive` with `SuccessfulExit = false`), at most once every 5 seconds
+- Stopping: `sudo bunnylol service stop` unloads the job so launchd can't restart it; `start` loads it again. It still starts at boot unless uninstalled.
+
+#### Windows
+
+Native service installation is **not supported** on Windows.
 
 Recommended alternatives:**
  **Docker**: Use `docker compose up -d` (see [Docker Deployment](#docker-deployment))
@@ -399,7 +411,7 @@ The config file is automatically created with defaults if it doesn't exist.
 
 ### Native Service
 
-For native systemd installations, configuration is in `/etc/bunnylol/config.toml`.
+For native service installations (systemd or launchd), configuration is in `/etc/bunnylol/config.toml`.
 
 Example configuration:
 
